@@ -119,6 +119,21 @@ What changed:
 
 Tried and left out: a layer of its own for every dock icon (`will-change`) was a little faster, but the focused icon went soft.
 
+## The first drawing of the glass (23 December 2026)
+
+In the Night look the glass under the dock and the cards is drawn once for each scene (`frost.js`). A canvas that draws a
+photo from the page decodes it again on the page's own thread, so the home stood still just as it appeared. The photos are
+now decoded off that thread first (`createImageBitmap`). Where a browser cannot do that, the old way runs.
+
+Measured in Chromium on a desktop computer, processor slowed 6 times, the demo home at 1920x1080, 9 starts of each version
+in turns. The figures are the processor time of the longest task before the glass is up. No TV was measured.
+
+| | Before | Now |
+|---|---|---|
+| Longest task, median | 283 ms | 78 ms |
+| Longest task, lowest to highest | 196 to 362 ms | 67 to 153 ms |
+| Decoding photos on the page's own thread, median | 429 ms | 0 ms |
+
 ## NVIDIA Shield, aerial backgrounds (perf/shield, Dec 2026)
 
 Measured on a 2019 NVIDIA Shield (Android 11, Tegra X1, 3 GB, 1080p, WebView 158) with 24 HEVC 1080p aerial

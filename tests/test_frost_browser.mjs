@@ -42,6 +42,8 @@ async function open(design, query, cards) {
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
+  // which photos a canvas draws from an <img>: that decodes them again on the page's own thread
+  await page.addInitScript(() => { window.imgDraws = []; const d = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (i) { if (i instanceof HTMLImageElement && i.closest("#scenes")) window.imgDraws.push(i.src); return d.apply(this, arguments); }; });
   await page.clock.setFixedTime(new Date("2026-11-28T19:42:00"));
   await page.goto(BASE + "?mock=1&reset=1");
   await page.evaluate((d) => { localStorage.clear(); if (d) localStorage.setItem("tvdesigner.design", JSON.stringify(d)); }, design);
@@ -72,6 +74,7 @@ for (const [label, design, cards] of [["Couch Original", COUCH_ORIGINAL, true], 
   const { ctx, page } = await open(design, "scene=night", cards);
   await page.waitForFunction(() => document.documentElement.classList.contains("frost"), null, { timeout: 20000 });
   ok(true, label + ": the glass is drawn once (html.frost)");
+  ok(await page.evaluate(() => window.imgDraws.length === 0), label + ": the scene's photos are decoded off the page's thread first");
   // The home starts on the first Keep watching card now (start_focus), and a focused card has its own ring and look. The drawn and live glass are
   // compared with focus up on the people, as the home started when this test was written, so every card is the plain one.
   await page.keyboard.press("ArrowUp"); await page.waitForTimeout(800);

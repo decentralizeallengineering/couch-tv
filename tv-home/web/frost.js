@@ -50,8 +50,20 @@
   }
   function canvas(w, h) { var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
+  // The scene's photos, decoded off the page's own thread. A canvas that draws an <img> decodes it again there and
+  // then, and the page stands still meanwhile (about 0.3 s with the CPU slowed 6 times, just as the home fades in).
+  // Gives [element, bitmap] pairs; a photo that cannot be read this way is left out and drawn from its <img>.
+  function photos(sc) {
+    if (!window.createImageBitmap || !window.fetch) return Promise.resolve([]);
+    return Promise.all([].map.call(sc.querySelectorAll("img[src]"), function (el) {
+      if (getComputedStyle(el).display === "none") return null;
+      return fetch(el.currentSrc || el.src).then(function (a) { if (!a.ok) throw 0; return a.blob(); })
+        .then(function (f) { return createImageBitmap(f); }).then(function (p) { return [el, p]; }).catch(function () { return null; });
+    })).then(function (l) { return l.filter(Boolean); });
+  }
+
   // the scene showing and the scrim, as the page draws them under the home, at 1/s of the screen
-  function backdrop(sc, s) {
+  function backdrop(sc, s, pics) {
     var W = innerWidth / s, H = innerHeight / s, b = canvas(W, H), y = b.getContext("2d");
     if (!("filter" in y)) return null;
     y.fillStyle = getComputedStyle(document.body).backgroundColor;
@@ -66,7 +78,8 @@
         if (!el.getAttribute("src")) continue;
         if (!el.complete || !el.naturalWidth) return null;
         var r = Math.max(b.width / el.naturalWidth, b.height / el.naturalHeight), dw = el.naturalWidth * r, dh = el.naturalHeight * r;
-        y.drawImage(el, (b.width - dw) / 2, (b.height - dh) / 2, dw, dh);
+        var pic = pics.filter(function (p) { return p[0] === el; })[0];
+        y.drawImage(pic ? pic[1] : el, (b.width - dw) / 2, (b.height - dh) / 2, dw, dh);
       } else if (el.tagName === "DIV") {
         if (!vgrad(y, cs.backgroundImage, b.width, b.height) || (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent")) return null;
       } else return null;   // a clip, or anything new: not drawn here
@@ -155,29 +168,35 @@
         s = Math.max(s, Math.max(1, Math.min(4, glass[0] / 7)));
       });
       if (!jobs.length) return;
-      var b = backdrop(sc, s);
-      if (!b) { jobs.forEach(function (j) { clear(j.el); }); return; }
-      var left = jobs.length;
-      drawn = [];
-      jobs.forEach(function (j) {
-        var o = frostOf(b, j.r, j.glass, s);
-        var done = function (url) {
-          if (my !== gen) { if (url) URL.revokeObjectURL(url); return; }
-          if (url) {
-            var old = j.el.__fzUrl;
-            j.el.__fzUrl = url;
-            j.el.style.setProperty("--ft", j.tint);
-            j.el.style.setProperty("--fz", 'url("' + url + '")');
-            j.el.classList.add("fz");
-            drawn.push({ el: j.el, r: j.r });
-            if (old) setTimeout(function () { try { URL.revokeObjectURL(old); } catch (e) {} }, 3000);
-          }
-          if (!--left && my === gen && drawn.length && allowed() && !fading) root.classList.add("frost");
-        };
-        if (o.toBlob) o.toBlob(function (blob) { done(blob ? URL.createObjectURL(blob) : ""); });
-        else done("");
+      photos(sc).then(function (pics) {
+        try { if (my === gen && allowed() && !fading) paint(sc, s, jobs, pics, my); } catch (e) { off(); }
+        pics.forEach(function (p) { p[1].close(); });
       });
     } catch (e) { off(); }
+  }
+  function paint(sc, s, jobs, pics, my) {
+    var b = backdrop(sc, s, pics);
+    if (!b) { jobs.forEach(function (j) { clear(j.el); }); return; }
+    var left = jobs.length;
+    drawn = [];
+    jobs.forEach(function (j) {
+      var o = frostOf(b, j.r, j.glass, s);
+      var done = function (url) {
+        if (my !== gen) { if (url) URL.revokeObjectURL(url); return; }
+        if (url) {
+          var old = j.el.__fzUrl;
+          j.el.__fzUrl = url;
+          j.el.style.setProperty("--ft", j.tint);
+          j.el.style.setProperty("--fz", 'url("' + url + '")');
+          j.el.classList.add("fz");
+          drawn.push({ el: j.el, r: j.r });
+          if (old) setTimeout(function () { try { URL.revokeObjectURL(old); } catch (e) {} }, 3000);
+        }
+        if (!--left && my === gen && drawn.length && allowed() && !fading) root.classList.add("frost");
+      };
+      if (o.toBlob) o.toBlob(function (blob) { done(blob ? URL.createObjectURL(blob) : ""); });
+      else done("");
+    });
   }
   function soon(ms) { if (timer) clearTimeout(timer); timer = setTimeout(draw, ms == null ? 300 : ms); }
 

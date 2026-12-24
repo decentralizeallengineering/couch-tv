@@ -83,10 +83,12 @@ Measured only on the device named in each row. Your TV will differ.
 |---|---|---|---|
 | The page stands still while it draws the glass under the dock and the cards | Browser on a desktop computer, processor slowed 6 times. No TV | 0.28 seconds | 0.08 seconds |
 | Green screen on Back and Home (since 0.13.44) | Google TV with 1.8 GB of memory | about 2 seconds | none |
-| Slow frames while moving along the dock (since 0.13.43) | Android TV emulator. No TV | 11.6% | 5.3% |
+| Slow frames while moving along the dock (since 0.13.43) | Android TV emulator on an otherwise idle computer. No TV | 11.6% | 5.3% |
 
 The first one is new here and not in a release yet: [build the app](docs/SETUP.md#building-the-app-instead-of-downloading-it)
-to get it. How it was measured, and how to measure your own TV: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+to get it. How the first and the last were measured, and how to measure your own TV: [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+On a computer under load the slow frames went from 85.4% to 74.5%, so read that row as "better", not as a number to expect.
+The green screen's row comes from the [release notes](RELEASE-NOTES-0.13.44.md), which do not say how it was measured.
 
 ## Updates
 
